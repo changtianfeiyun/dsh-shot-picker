@@ -1,8 +1,15 @@
 {
   "name": "dsh-shot-picker",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "DSH 会话输入框里的微信式截图：点剪刀（或旁边倒三角选模式）→ 拖拽框选 → 点「完成」后截图自动进入会话附件；抓图进程强制 DPI 感知，不再放大。",
-  "keywords": ["dsh", "dsh-plugin", "screenshot", "snip", "clipboard", "windows"],
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "screenshot",
+    "snip",
+    "clipboard",
+    "windows"
+  ],
   "type": "module",
   "main": "lib/index.js",
   "exports": {
@@ -10,19 +17,32 @@
     "./client": "./lib/client.js",
     "./package.json": "./package.json"
   },
-  "files": ["lib", "scripts", "cordis.patch.yml", "README.md", "LICENSE"],
+  "files": [
+    "lib",
+    "scripts",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
   "license": "MIT",
   "author": "DSH Shot Picker contributors",
   "repository": {
     "type": "git",
     "url": "https://github.com/changtianfeiyun/dsh-shot-picker.git"
   },
-  "homepage": "https://github.com/changtianfeiyun/dsh-shot-picker#readme",
-  "bugs": { "url": "https://github.com/changtianfeiyun/dsh-shot-picker/issues" },
+  "homepage": "https://github.com/changtianfeiyun/dsh-shot-picker",
+  "bugs": {
+    "url": "https://github.com/changtianfeiyun/dsh-shot-picker/issues"
+  },
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
-      "inject": ["@deepseek-ai/dsh-client-ui-slots", "@deepseek-ai/dsh-client-ui-primitives"],
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-ui-primitives"
+      ],
       "platform": "web"
     }
   }

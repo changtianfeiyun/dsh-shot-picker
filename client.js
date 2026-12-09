@@ -735,28 +735,29 @@ window.__ModuleLoader__.load({
         height: active.h * scale,
       } : null
 
+      const S = surfaceVars()
       const barStyle = {
         display: 'flex', gap: 12, alignItems: 'center',
         padding: '10px 14px', borderRadius: 12, fontSize: 14,
-        background: 'rgba(28,28,32,0.96)', color: '#ffffff',
-        border: '1px solid rgba(255,255,255,0.24)',
-        boxShadow: '0 10px 30px rgba(0,0,0,0.55)',
+        background: S.bg, color: S.text,
+        border: '1px solid ' + S.border,
+        boxShadow: S.shadow,
       }
       const toolbarStyle = {
         display: 'flex', gap: 4, alignItems: 'center', padding: '6px 8px', borderRadius: 10,
-        background: 'rgba(28,28,32,0.96)', border: '1px solid rgba(255,255,255,.24)',
-        boxShadow: '0 10px 30px rgba(0,0,0,.55)', flexWrap: 'wrap', justifyContent: 'center',
+        background: S.bg, border: '1px solid ' + S.border,
+        boxShadow: S.shadow, flexWrap: 'wrap', justifyContent: 'center',
       }
       const toolBtnStyle = (on, minWidth) => ({
         minWidth: minWidth || 44, height: 28, padding: '0 8px', borderRadius: 6, cursor: 'pointer',
         fontFamily: 'inherit', fontSize: 12.5, lineHeight: '18px',
-        color: '#ffffff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-        background: on ? 'rgba(47,111,235,.95)' : 'rgba(255,255,255,.10)',
-        border: on ? '1px solid #2f6feb' : '1px solid rgba(255,255,255,.28)',
+        color: S.text, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+        background: on ? 'rgba(47,111,235,.95)' : S.subtle,
+        border: on ? '1px solid #2f6feb' : '1px solid ' + S.border,
       })
       const ghostStyle = {        padding: '9px 20px', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit',
-        fontSize: 14, lineHeight: '20px', color: '#ffffff',
-        background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.4)',
+        fontSize: 14, lineHeight: '20px', color: S.text,
+        background: S.subtle, border: '1px solid ' + S.border,
       }
       const primaryStyle = {
         padding: '9px 30px', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit',
@@ -914,7 +915,7 @@ window.__ModuleLoader__.load({
             style: {
               position: 'fixed', zIndex: OVERLAY_Z + 5, left: viewX + textAt.x * scale, top: viewY + textAt.y * scale,
               display: 'flex', gap: 6, alignItems: 'center', padding: '6px 8px', borderRadius: 8,
-              background: 'rgba(28,28,32,.96)', border: '1px solid rgba(255,255,255,.3)',
+              background: S.bg, border: '1px solid ' + S.border,
             },
           },
             h('input', {
@@ -930,7 +931,7 @@ window.__ModuleLoader__.load({
               },
               style: {
                 width: 180, padding: '5px 8px', borderRadius: 6, fontSize, fontFamily: 'inherit',
-                border: '1px solid rgba(255,255,255,.35)', background: 'rgba(0,0,0,.4)', color: '#fff', outline: 'none',
+                border: '1px solid ' + S.border, background: 'var(--dsw-alias-bg-base, rgba(0,0,0,.4))', color: S.text, outline: 'none',
               },
             }),
             h('button', {
@@ -947,27 +948,6 @@ window.__ModuleLoader__.load({
     /* composer button                                                     */
     /* ------------------------------------------------------------------ */
 
-    // The mode dropdown is portaled to <body>, so it cannot inherit DSH's theme.
-    // Sample the real surface/text colours from the composer button's ancestors
-    // instead of hard-coding a dark palette (the old menu stayed black even when
-    // DSH itself was in its light theme).
-    function readDshSurface(anchorEl) {
-      const isTransparent = (value) => !value || value === 'transparent' || /^rgba\([^)]*,\s*0\)$/.test(value)
-      let surface = ''
-      let node = anchorEl || null
-      while (node && node.nodeType === 1) {
-        const value = getComputedStyle(node).backgroundColor
-        if (!isTransparent(value)) { surface = value; break }
-        node = node.parentElement
-      }
-      if (isTransparent(surface)) surface = getComputedStyle(document.body).backgroundColor
-      if (isTransparent(surface)) surface = getComputedStyle(document.documentElement).backgroundColor
-      if (isTransparent(surface)) surface = '#ffffff'
-      let ink = anchorEl ? getComputedStyle(anchorEl).color : ''
-      if (!ink || isTransparent(ink)) ink = getComputedStyle(document.body).color || '#1f2328'
-      return { surface, ink }
-    }
-
     const MODES = [
       { id: 'dsh', label: '截取 DSH 窗口', hint: '只截当前这个 DSH 窗口' },
       { id: 'screen', label: '隐藏 DSH 窗口，截取其他', hint: '先把 DSH 隐藏，再抓整屏' },
@@ -977,9 +957,24 @@ window.__ModuleLoader__.load({
       width: 10, height: 10, viewBox: '0 0 10 10', fill: 'currentColor', 'aria-hidden': 'true',
     }, h('path', { d: 'M1 3 L5 7.5 L9 3 Z' }))
 
+    /* DSH projects its resolved palette onto <body> as --dsw-alias-* custom
+       properties and toggles body[data-ds-dark-theme]. Floating surfaces below
+       consume those tokens, so 浅色 / 深色 / 跟随系统 is followed live with no
+       theme switch inside this plugin. Fallbacks keep the classic dark shell
+       when the script runs outside DSH. */
+    const surfaceVars = () => ({
+      bg: 'var(--dsw-alias-bg-base, rgba(28,28,32,.98))',
+      subtle: 'var(--dsw-alias-bg-subtle, rgba(255,255,255,.10))',
+      text: 'var(--dsw-alias-label-primary, #ffffff)',
+      hint: 'var(--dsw-alias-label-tertiary, rgba(255,255,255,.62))',
+      border: 'var(--dsw-alias-border-l2, rgba(255,255,255,.24))',
+      shadow: '0 12px 32px rgba(0,0,0,.32)',
+    })
+
     function ModeMenu(props) {
-      const { anchor, theme, onPick, onClose } = props
+      const { anchor, onPick, onClose } = props
       const menuRef = useRef(null)
+      const S = surfaceVars()
 
       useEffect(() => {
         const onPointerDown = (event) => {
@@ -1002,14 +997,14 @@ window.__ModuleLoader__.load({
         'data-role': 'mode-' + mode.id,
         style: {
           display: 'block', width: '100%', textAlign: 'left', padding: '8px 10px',
-          borderRadius: 8, border: 'none', background: 'transparent', color: theme.ink,
+          borderRadius: 8, border: 'none', background: 'transparent', color: S.text,
           fontFamily: 'inherit', fontSize: 13, lineHeight: '18px', cursor: 'pointer',
         },
         onPointerDown: (event) => { event.stopPropagation(); event.preventDefault() },
         onClick: (event) => { event.stopPropagation(); onPick(mode.id) },
       },
         h('div', { style: { fontSize: 13 } }, mode.label),
-        h('div', { style: { fontSize: 11, opacity: 0.62, marginTop: 2 } }, mode.hint),
+        h('div', { style: { fontSize: 11, color: S.hint, marginTop: 2 } }, mode.hint),
       )
 
       return createPortal(h('div', {
@@ -1018,8 +1013,8 @@ window.__ModuleLoader__.load({
         style: {
           position: 'fixed', left: anchor.left, top: anchor.top, zIndex: OVERLAY_Z + 4,
           minWidth: 228, padding: 6, borderRadius: 10, display: 'flex', flexDirection: 'column', gap: 2,
-          background: theme.surface, border: '1px solid rgba(128,128,128,.45)',
-          boxShadow: '0 12px 32px rgba(0,0,0,.28)', fontFamily: 'inherit',
+          background: S.bg, border: '1px solid ' + S.border,
+          boxShadow: S.shadow, fontFamily: 'inherit',
         },
       }, MODES.map(item)), document.body)
     }
@@ -1032,13 +1027,13 @@ window.__ModuleLoader__.load({
       const caretRef = useRef(null)
 
       const showToast = useCallback((message) => {
+        const S = surfaceVars()
         if (toastRef.current) toastRef.current.remove()
         const node = document.createElement('div')
         node.textContent = message
-        const theme = readDshSurface(caretRef.current || document.body)
         node.style.cssText = 'position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:' + (OVERLAY_Z + 3) +
-          ';padding:9px 16px;border-radius:8px;font-size:13px;background:' + theme.surface + ';color:' + theme.ink + ';' +
-          'border:1px solid rgba(128,128,128,.45);box-shadow:0 6px 20px rgba(0,0,0,.28);pointer-events:none;'
+          ';padding:9px 16px;border-radius:8px;font-size:13px;background:' + S.bg + ';color:' + S.text + ';' +
+          'border:1px solid ' + S.border + ';box-shadow:0 6px 20px rgba(0,0,0,.28);pointer-events:none;'
         document.body.appendChild(node)
         toastRef.current = node
         setTimeout(() => { node.remove(); if (toastRef.current === node) toastRef.current = null }, 2600)
@@ -1109,7 +1104,7 @@ window.__ModuleLoader__.load({
         const width = 236
         const left = Math.max(8, Math.min(rect.left - width + 20, window.innerWidth - width - 8))
         const top = Math.min(rect.bottom + 6, window.innerHeight - 120)
-        setMenu({ left, top, theme: readDshSurface(el) })
+        setMenu({ left, top })
       }, [])
 
       return h(React.Fragment, null,
@@ -1144,7 +1139,6 @@ window.__ModuleLoader__.load({
         }, h(CaretIcon)),
         menu && h(ModeMenu, {
           anchor: menu,
-          theme: menu.theme,
           onPick: (mode) => start(mode),
           onClose: () => setMenu(null),
         }),
