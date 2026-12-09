@@ -6,15 +6,15 @@ DSH 会话输入框里的微信式截图插件：点剪刀（或旁边倒三角�
 
 > 四档线宽的蝌蚪箭头，整体随线宽放大：
 
-![蝌蚪箭头四档线宽](docs/arrow-tadpole.png)
+![蝌蚪箭头四档线宽](arrow-tadpole.png)
 
 > 真机遮罩上的箭头标注效果：
 
-![真机遮罩箭头](docs/arrow-real-proof.png)
+![真机遮罩箭头](arrow-real-proof.png)
 
 > 方框、椭圆、箭头、画笔四种标注形状：
 
-![四种标注形状](docs/sel2-4-shapes.png)
+![四种标注形状](sel2-4-shapes.png)
 
 ## 功能
 
