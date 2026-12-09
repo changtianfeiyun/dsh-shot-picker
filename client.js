@@ -148,8 +148,8 @@ window.__ModuleLoader__.load({
     // WeChat-style "tadpole" arrow: one filled polygon whose tail is a sharp
     // point, the body widens toward the head, and a wide triangular head caps it.
     // Sizes scale with the stroke width so a 2px arrow still reads as an arrow.
-    const ARROW_HEAD_RATIO = 7.4
-    const ARROW_HEAD_MIN = 22
+    const ARROW_HEAD_RATIO = 5.2
+    const ARROW_HEAD_MIN = 16
     const ARROW_HEAD_TAN = 0.62
     const ARROW_SHAFT_TAN = 0.27
 
