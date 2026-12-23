@@ -1,6 +1,6 @@
 {
   "name": "dsh-shot-picker",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "DSH 会话输入框里的微信式截图：点剪刀（或旁边倒三角选模式）→ 拖拽框选 → 点「完成」后截图自动进入会话附件；抓图进程强制 DPI 感知，不再放大。",
   "keywords": [
     "dsh",
@@ -22,7 +22,8 @@
     "scripts",
     "cordis.patch.yml",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "docs"
   ],
   "license": "MIT",
   "author": "DSH Shot Picker contributors",

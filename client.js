@@ -141,6 +141,51 @@ window.__ModuleLoader__.load({
       { id: 'text', label: '文字' },
     ]
 
+    const ICON_PATHS = {
+      select: [h('path', { key: 1, d: 'M5 3l14 9-6.5 1.2L9.5 20z' })],
+      rect: [h('rect', { key: 1, x: 3.5, y: 4.5, width: 17, height: 15, rx: 1.5 })],
+      ellipse: [h('ellipse', { key: 1, cx: 12, cy: 12, rx: 9, ry: 7 })],
+      arrow: [h('line', { key: 1, x1: 5, y1: 19, x2: 19, y2: 5 }), h('polyline', { key: 2, points: '9,5 19,5 19,15' })],
+      pen: [h('path', { key: 1, d: 'M12 20h9' }), h('path', { key: 2, d: 'M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z' })],
+      text: [h('path', { key: 1, d: 'M5 7V4h14v3' }), h('line', { key: 2, x1: 12, y1: 4, x2: 12, y2: 20 }), h('line', { key: 3, x1: 8, y1: 20, x2: 16, y2: 20 })],
+      undo: [h('path', { key: 1, d: 'M3 7v6h6' }), h('path', { key: 2, d: 'M3.5 13a9 9 0 1 0 2.2-6.2L3 9' })],
+      trash: [h('polyline', { key: 1, points: '3 6 5 6 21 6' }), h('path', { key: 2, d: 'M8 6V4h8v2M6 6l1 14h10l1-14' })],
+      clear: [h('path', { key: 1, d: 'M16 3l5 5-10.5 10.5H5V13.5L16 3z' }), h('line', { key: 2, x1: '12', y1: '7', x2: '17', y2: '12' }), h('line', { key: 3, x1: '11', y1: '20', x2: '21', y2: '20' })],
+      close: [h('line', { key: 1, x1: 6, y1: 6, x2: 18, y2: 18 }), h('line', { key: 2, x1: 18, y1: 6, x2: 6, y2: 18 })],
+      check: [h('polyline', { key: 1, points: '20 6 9 17 4 12', strokeWidth: 2.2 })],
+      deleteItem: [h('line', { key: 1, x1: 5, y1: 12, x2: 19, y2: 12, strokeWidth: 2.2 })],
+    }
+
+    const ToolIcon = (name, size) => h('svg', {
+      width: size || 19, height: size || 19, viewBox: '0 0 24 24', fill: 'none',
+      stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round',
+      style: { display: 'block', pointerEvents: 'none' },
+    }, ICON_PATHS[name] || ICON_PATHS.rect)
+
+    const GRIP_ICON = h('svg', {
+      width: 12, height: 22, viewBox: '0 0 12 22', fill: 'currentColor',
+      style: { display: 'block', pointerEvents: 'none' },
+    },
+      [[4, 4], [8, 4], [4, 11], [8, 11], [4, 18], [8, 18]].map(([cx, cy], i) => h('circle', { key: i, cx, cy, r: 1.35 })),
+    )
+
+    function ensureWechatStyles() {
+      if (typeof document === 'undefined' || document.getElementById('dsh-shot-picker-wechat-css')) return
+      const el = document.createElement('style')
+      el.id = 'dsh-shot-picker-wechat-css'
+      el.textContent = [
+        '.dsh-wx-btn{width:34px;height:34px;padding:0;border:none;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;background:transparent;color:#1f2329;transition:background .12s ease}',
+        '.dsh-wx-btn[data-active="1"]{background:#e6f7ec;color:#07c160}',
+        '.dsh-wx-btn:not(:disabled):not([data-active="1"]):hover{background:#f2f3f5}',
+        '.dsh-wx-btn[data-danger="1"]:not(:disabled):hover{background:#fff1f0;color:#e5484d}',
+        '.dsh-wx-btn:disabled{opacity:.32;cursor:default}',
+        '.dsh-wx-subbtn{height:28px;min-width:28px;padding:0 6px;border:none;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;background:transparent;color:#1f2329;font-family:inherit;font-size:12px}',
+        '.dsh-wx-subbtn[data-active="1"]{background:#e6f7ec;color:#07c160}',
+        '.dsh-wx-subbtn:not([data-active="1"]):hover{background:#f2f3f5}',
+      ].join('\n')
+      document.head.appendChild(el)
+    }
+
     const DEFAULT_COLOR = TOOL_COLORS[0]
     const DEFAULT_WIDTH = TOOL_WIDTHS[1]
     const DEFAULT_FONT = TEXT_SIZES[1]
@@ -148,8 +193,8 @@ window.__ModuleLoader__.load({
     // WeChat-style "tadpole" arrow: one filled polygon whose tail is a sharp
     // point, the body widens toward the head, and a wide triangular head caps it.
     // Sizes scale with the stroke width so a 2px arrow still reads as an arrow.
-    const ARROW_HEAD_RATIO = 5.2
-    const ARROW_HEAD_MIN = 16
+    const ARROW_HEAD_RATIO = 7.4
+    const ARROW_HEAD_MIN = 22
     const ARROW_HEAD_TAN = 0.62
     const ARROW_SHAFT_TAN = 0.27
 
@@ -412,6 +457,14 @@ window.__ModuleLoader__.load({
       const [textValue, setTextValue] = useState('')
       const [selected, setSelected] = useState(-1)
       const [editingIndex, setEditingIndex] = useState(-1)
+      const barRef = useRef(null)
+      const barDragRef = useRef(null)
+      const barMovedRef = useRef(false)
+      const barTapRef = useRef({ t: 0, x: 0, y: 0 })
+      const [barPos, setBarPos] = useState(() => ({
+        x: Math.max(8, Math.round(window.innerWidth / 2 - 220)),
+        y: Math.max(8, Math.round(window.innerHeight - 96)),
+      }))
       const shapeDragRef = useRef(null)
       const shapeResizeRef = useRef(null)
       // Mirror of the shape list so pointer handlers can know the index of a
@@ -543,7 +596,7 @@ window.__ModuleLoader__.load({
         if (picked) {
           const b = shapeBBox(picked)
           ctx.save()
-          ctx.strokeStyle = '#22c55e'
+          ctx.strokeStyle = '#07c160'
           ctx.lineWidth = 1
           ctx.setLineDash([5, 4])
           ctx.strokeRect(b.x - 3, b.y - 3, b.w + 6, b.h + 6)
@@ -682,7 +735,13 @@ window.__ModuleLoader__.load({
         if (role) return
         const p = toImage(event)
         const hit = hitShape(shapes, p, (HANDLE + 6) / scale)
-        if (hit < 0) return
+        if (hit < 0) {
+          if (box && p.x >= box.x && p.x <= box.x + box.w && p.y >= box.y && p.y <= box.y + box.h) {
+            event.preventDefault()
+            onInsert(box, shapes)
+          }
+          return
+        }
         const shape = shapes[hit]
         if (shape.type !== 'text') return
         event.preventDefault()
@@ -708,6 +767,97 @@ window.__ModuleLoader__.load({
         event.stopPropagation()
         event.preventDefault()
         dragRef.current = { mode, start: toImage(event), origin: box }
+      }
+
+      useEffect(() => { ensureWechatStyles() }, [])
+
+      const barPosRef = useRef(barPos)
+      useEffect(() => { barPosRef.current = barPos }, [barPos])
+
+      const showSubBar = tool !== 'select' || (selected >= 0 && !!shapes[selected])
+
+      const placeBarDefault = useCallback((force) => {
+        if (!force && barMovedRef.current) return
+        const el = barRef.current
+        const bw = el ? el.offsetWidth : 440
+        const bh = el ? el.offsetHeight : 44
+        const cx = box ? viewX + (box.x + box.w / 2) * scale : window.innerWidth / 2
+        let left = Math.round(cx - bw / 2)
+        left = Math.max(8, Math.min(left, window.innerWidth - bw - 8))
+        let top
+        // Reserve room between selection edge and main bar so the sub-bar
+        // (which floats 8px above/below the main bar, ~40px tall) never overlaps
+        // the green selection border or handles.
+        const stackGap = showSubBar ? 58 : 12
+        if (box) {
+          const selBottom = viewY + (box.y + box.h) * scale
+          const selTop = viewY + box.y * scale
+          const below = selBottom + stackGap
+          top = below + bh <= window.innerHeight - 8
+            ? below
+            : Math.max(8, selTop - bh - stackGap)
+        } else {
+          top = Math.max(8, window.innerHeight - bh - 40)
+        }
+        setBarPos({ x: left, y: Math.round(top) })
+      }, [box, viewX, viewY, scale, showSubBar])
+
+      useLayoutEffect(() => { placeBarDefault(false) }, [placeBarDefault])
+
+      useEffect(() => {
+        const onResize = () => {
+          const el = barRef.current
+          const bw = el ? el.offsetWidth : 440
+          const bh = el ? el.offsetHeight : 44
+          setBarPos((p) => ({
+            x: Math.max(8, Math.min(p.x, window.innerWidth - bw - 8)),
+            y: Math.max(8, Math.min(p.y, window.innerHeight - bh - 8)),
+          }))
+        }
+        window.addEventListener('resize', onResize)
+        return () => window.removeEventListener('resize', onResize)
+      }, [])
+
+      const onBarPointerDown = (event) => {
+        if (event.button !== 0) return
+        // Do not preventDefault on pointerdown: Chromium suppresses dblclick when
+        // the primary pointer press is default-prevented. userSelect:'none' on
+        // the dock already keeps labels from being selected while dragging.
+        event.stopPropagation()
+        if (event.target && event.target.closest && event.target.closest('button, input')) return
+        // Manual double-tap detection on the non-button bar area (grip handle):
+        // works regardless of pointer capture or native dblclick suppression.
+        const now = Date.now()
+        const last = barTapRef.current
+        if (now - last.t < 350 && Math.hypot(event.clientX - last.x, event.clientY - last.y) < 14) {
+          barDragRef.current = null
+          barMovedRef.current = false
+          barTapRef.current = { t: 0, x: 0, y: 0 }
+          placeBarDefault(true)
+          return
+        }
+        barTapRef.current = { t: now, x: event.clientX, y: event.clientY }
+        const p = barPosRef.current
+        barDragRef.current = { startX: event.clientX, startY: event.clientY, originX: p.x, originY: p.y }
+        try { event.currentTarget.setPointerCapture(event.pointerId) } catch {}
+      }
+      const onBarPointerMove = (event) => {
+        const d = barDragRef.current
+        if (!d) return
+        event.stopPropagation()
+        if (Math.abs(event.clientX - d.startX) < 3 && Math.abs(event.clientY - d.startY) < 3) return
+        barMovedRef.current = true
+        const el = barRef.current
+        const bw = el ? el.offsetWidth : 440
+        const bh = el ? el.offsetHeight : 44
+        const x = Math.max(8, Math.min(d.originX + (event.clientX - d.startX), window.innerWidth - bw - 8))
+        const y = Math.max(8, Math.min(d.originY + (event.clientY - d.startY), window.innerHeight - bh - 8))
+        setBarPos({ x: Math.round(x), y: Math.round(y) })
+      }
+      const onBarPointerUp = (event) => {
+        if (!barDragRef.current) return
+        barDragRef.current = null
+        try { event.currentTarget.releasePointerCapture(event.pointerId) } catch {}
       }
 
       useEffect(() => {
@@ -736,34 +886,34 @@ window.__ModuleLoader__.load({
       } : null
 
       const S = surfaceVars()
-      const barStyle = {
-        display: 'flex', gap: 12, alignItems: 'center',
-        padding: '10px 14px', borderRadius: 12, fontSize: 14,
-        background: S.bg, color: S.text,
-        border: '1px solid ' + S.border,
-        boxShadow: S.shadow,
-      }
-      const toolbarStyle = {
-        display: 'flex', gap: 4, alignItems: 'center', padding: '6px 8px', borderRadius: 10,
-        background: S.bg, border: '1px solid ' + S.border,
-        boxShadow: S.shadow, flexWrap: 'wrap', justifyContent: 'center',
-      }
-      const toolBtnStyle = (on, minWidth) => ({
-        minWidth: minWidth || 44, height: 28, padding: '0 8px', borderRadius: 6, cursor: 'pointer',
-        fontFamily: 'inherit', fontSize: 12.5, lineHeight: '18px',
-        color: S.text, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-        background: on ? 'rgba(47,111,235,.95)' : S.subtle,
-        border: on ? '1px solid #2f6feb' : '1px solid ' + S.border,
-      })
-      const ghostStyle = {        padding: '9px 20px', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit',
+      const ghostStyle = {
+        padding: '9px 20px', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit',
         fontSize: 14, lineHeight: '20px', color: S.text,
         background: S.subtle, border: '1px solid ' + S.border,
       }
-      const primaryStyle = {
-        padding: '9px 30px', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit',
-        fontSize: 14, fontWeight: 700, lineHeight: '20px', color: '#ffffff',
-        background: '#2f6feb', border: '1px solid #2f6feb',
-        boxShadow: '0 2px 10px rgba(47,111,235,0.55)',
+
+      const activeColor = selectedShape ? (selectedShape.color || color) : color
+      const activeWidth = selectedShape ? (selectedShape.width || width) : width
+      const activeFont = selectedShape && selectedShape.type === 'text' ? (selectedShape.fontSize || DEFAULT_FONT) : fontSize
+      const subBarAbove = barPos.y > 104
+
+      const vSep = h('span', {
+        style: { width: 1, height: 20, background: '#e5e7eb', margin: '0 5px', flex: '0 0 auto', pointerEvents: 'none' },
+      })
+
+      const stopBtn = (props) => ({
+        type: 'button',
+        ...props,
+        onPointerDown: (event) => { event.stopPropagation(); event.preventDefault() },
+      })
+
+      const subBarStyle = {
+        position: 'absolute', left: 0,
+        ...(subBarAbove ? { bottom: 'calc(100% + 8px)' } : { top: 'calc(100% + 8px)' }),
+        display: 'flex', alignItems: 'center', gap: 6,
+        padding: '6px 10px', borderRadius: 10, background: '#ffffff', color: '#1f2329',
+        boxShadow: '0 4px 18px rgba(0,0,0,.18)', border: '1px solid rgba(0,0,0,.06)',
+        whiteSpace: 'nowrap',
       }
 
       return h('div', {
@@ -799,17 +949,33 @@ window.__ModuleLoader__.load({
         view && h('div', {
           style: {
             position: 'absolute', left: view.left, top: view.top, width: view.width, height: view.height,
-            outline: '2px solid #22c55e', boxShadow: '0 0 0 1px rgba(0,0,0,.5)', pointerEvents: 'none',
+            outline: '2px solid #07c160', boxShadow: '0 0 0 1px rgba(0,0,0,.35)', pointerEvents: 'none',
           },
         }),
+        view && active && h('div', {
+          'data-role': 'size-badge',
+          style: {
+            position: 'absolute', left: view.left, top: Math.max(6, view.top - 29),
+            padding: '2px 8px', borderRadius: 4, background: 'rgba(20,20,20,.78)', color: '#ffffff',
+            fontSize: 12, lineHeight: '20px', pointerEvents: 'none', whiteSpace: 'nowrap',
+          },
+        }, Math.round(active.w) + ' × ' + Math.round(active.h)),
+        !view && h('div', {
+          style: {
+            position: 'fixed', top: 20, left: '50%', transform: 'translateX(-50%)',
+            zIndex: OVERLAY_Z + 1, padding: '6px 14px', borderRadius: 6,
+            background: 'rgba(20,20,20,.74)', color: '#ffffff', fontSize: 13, lineHeight: '18px',
+            pointerEvents: 'none', whiteSpace: 'nowrap',
+          },
+        }, '拖动鼠标框选区域 · Enter 或双击选区完成 · Esc / 右键取消'),
         box && handlePoints(box).map(([id, hx, hy]) => h('div', {
           key: id,
           'data-role': 'handle',
           onPointerDown: (event) => onHandlePointerDown(event, id),
           style: {
             position: 'absolute', left: viewX + hx * scale - HANDLE / 2, top: viewY + hy * scale - HANDLE / 2,
-            width: HANDLE, height: HANDLE, background: '#ffffff', border: '1px solid #22c55e',
-            borderRadius: 3, pointerEvents: 'auto', cursor: 'pointer',
+            width: HANDLE, height: HANDLE, background: '#ffffff', border: '1.5px solid #07c160',
+            borderRadius: 2, pointerEvents: 'auto', cursor: 'pointer',
           },
         })),
         tool === 'select' && selectedShape && shapeHandlePoints(selectedShape).map(([id, hx, hy]) => h('div', {
@@ -819,99 +985,177 @@ window.__ModuleLoader__.load({
           onPointerDown: (event) => onShapeHandlePointerDown(event, id),
           style: {
             position: 'absolute', left: viewX + hx * scale - HANDLE / 2, top: viewY + hy * scale - HANDLE / 2,
-            width: HANDLE, height: HANDLE, background: '#22c55e', border: '1px solid #ffffff',
+            width: HANDLE, height: HANDLE, background: '#07c160', border: '1.5px solid #ffffff',
             borderRadius: '50%', pointerEvents: 'auto', cursor: 'pointer',
           },
         })),
         createPortal(h('div', {
+          'data-role': 'bar-dock',
           style: {
-            position: 'fixed', left: '50%', transform: 'translateX(-50%)', top: 20,
-            zIndex: OVERLAY_Z + 2, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center',
+            position: 'fixed', left: barPos.x, top: barPos.y, zIndex: OVERLAY_Z + 2,
+            userSelect: 'none', touchAction: 'none', fontFamily: 'inherit',
           },
+          onPointerDown: onBarPointerDown,
+          onPointerMove: onBarPointerMove,
+          onPointerUp: onBarPointerUp,
+          onPointerCancel: onBarPointerUp,
+          onContextMenu: (event) => { event.preventDefault(); event.stopPropagation() },
         },
-          h('div', { 'data-role': 'toolbar', style: toolbarStyle },
-            TOOLS.map((t) => h('button', {
-              key: t.id,
-              type: 'button',
-              'data-role': 'tool-' + t.id,
-              title: t.label,
-              style: toolBtnStyle(tool === t.id),
-              onPointerDown: (event) => { event.stopPropagation(); event.preventDefault() },
-              onClick: (event) => { event.stopPropagation(); if (tool === 'text') commitText(); setTool(t.id) },
-            }, t.label)),
-            h('span', { style: { width: 1, height: 20, background: 'rgba(255,255,255,.25)', margin: '0 4px' } }),
+          showSubBar && h('div', { 'data-role': 'style-bar', style: subBarStyle },
             TOOL_COLORS.map((c) => h('button', {
               key: c,
-              type: 'button',
-              'data-role': 'color-' + c.replace('#', ''),
-              title: c,
-              style: {
-                width: 18, height: 18, padding: 0, borderRadius: '50%', cursor: 'pointer',
-                background: c, border: color === c ? '2px solid #ffffff' : '1px solid rgba(0,0,0,.35)',
-                boxShadow: color === c ? '0 0 0 2px rgba(255,255,255,.35)' : 'none',
-              },
-              onPointerDown: (event) => { event.stopPropagation(); event.preventDefault() },
-              onClick: (event) => { event.stopPropagation(); setColor(c); if (selected >= 0) patchSelected({ color: c }) },
-            })),
-            h('span', { style: { width: 1, height: 20, background: 'rgba(255,255,255,.25)', margin: '0 4px' } }),
+              ...stopBtn({
+                'data-role': 'color-' + c.replace('#', ''),
+                className: 'dsh-wx-subbtn',
+                title: '颜色 ' + c,
+                style: {
+                  width: 28, minWidth: 28, padding: 0,
+                },
+                onClick: (event) => { event.stopPropagation(); setColor(c); if (selected >= 0) patchSelected({ color: c }) },
+              })},
+              h('span', {
+                style: {
+                  width: 16, height: 16, borderRadius: '50%', background: c,
+                  border: activeColor === c ? '2px solid #07c160' : '1px solid rgba(0,0,0,.22)',
+                  boxSizing: 'border-box',
+                  boxShadow: activeColor === c ? '0 0 0 2px #e6f7ec' : 'none',
+                  pointerEvents: 'none',
+                },
+              }),
+            )),
+            h('span', { style: { width: 1, height: 18, background: '#e5e7eb', margin: '0 2px' } }),
             TOOL_WIDTHS.map((w) => h('button', {
               key: 'w' + w,
-              type: 'button',
-              'data-role': 'width-' + w,
-              title: w + 'px',
-              style: toolBtnStyle(width === w, 30),
-              onPointerDown: (event) => { event.stopPropagation(); event.preventDefault() },
-              onClick: (event) => { event.stopPropagation(); setWidth(w); if (selected >= 0) patchSelected({ width: w }) },
-            }, h('span', { style: { display: 'inline-block', width: 16, height: w, background: '#fff', borderRadius: w / 2 } }))),
-            tool === 'text' || (selectedShape && selectedShape.type === 'text') ? h('span', { style: { display: 'flex', alignItems: 'center', gap: 4 } },
-              h('span', { style: { opacity: .7, fontSize: 12 } }, '字号'),
-              TEXT_SIZES.map((s) => h('button', {
+              ...stopBtn({
+                'data-role': 'width-' + w,
+                className: 'dsh-wx-subbtn',
+                'data-active': activeWidth === w ? '1' : '0',
+                title: '粗细 ' + w + 'px',
+                onClick: (event) => { event.stopPropagation(); setWidth(w); if (selected >= 0) patchSelected({ width: w }) },
+              })},
+              h('span', {
+                style: { display: 'inline-block', width: 16, height: Math.min(10, w), borderRadius: 10, background: 'currentColor', pointerEvents: 'none' },
+              }),
+            )),
+            (tool === 'text' || (selectedShape && selectedShape.type === 'text')) ? [
+              h('span', { key: 'fsep', style: { width: 1, height: 18, background: '#e5e7eb', margin: '0 2px' } }),
+              ...TEXT_SIZES.map((s) => h('button', {
                 key: 'f' + s,
-                type: 'button',
-                'data-role': 'font-' + s,
-                style: toolBtnStyle((selectedShape && selectedShape.type === 'text' ? (selectedShape.fontSize || DEFAULT_FONT) : fontSize) === s, 34),
-                onPointerDown: (event) => { event.stopPropagation(); event.preventDefault() },
-                onClick: (event) => { event.stopPropagation(); setFontSize(s); if (selected >= 0) patchSelected({ fontSize: s }) },
-              }, String(s))),
-            ) : null,
-            h('span', { style: { width: 1, height: 20, background: 'rgba(255,255,255,.25)', margin: '0 4px' } }),
-            h('button', {
-              type: 'button', 'data-role': 'undo', style: toolBtnStyle(false, 46),
-              onPointerDown: (event) => { event.stopPropagation(); event.preventDefault() },
-              onClick: (event) => { event.stopPropagation(); setShapes((cur) => cur.slice(0, -1)); setSelected(-1) },
-            }, '撤销'),
-            selected >= 0 ? h('button', {
-              type: 'button', 'data-role': 'delete-shape', style: toolBtnStyle(false, 46),
-              onPointerDown: (event) => { event.stopPropagation(); event.preventDefault() },
-              onClick: (event) => {
-                event.stopPropagation()
-                setShapes((cur) => cur.filter((s, i) => i !== selected))
-                setSelected(-1)
+                ...stopBtn({
+                  'data-role': 'font-' + s,
+                  className: 'dsh-wx-subbtn',
+                  'data-active': activeFont === s ? '1' : '0',
+                  title: '字号 ' + s,
+                  onClick: (event) => { event.stopPropagation(); setFontSize(s); if (selected >= 0) patchSelected({ fontSize: s }) },
+                })},
+                String(s),
+              )),
+            ] : null,
+            selected >= 0 ? [
+              h('span', { key: 'dsep', style: { width: 1, height: 18, background: '#e5e7eb', margin: '0 2px' } }),
+              h('button', {
+                key: 'del',
+                ...stopBtn({
+                  'data-role': 'delete-shape',
+                  className: 'dsh-wx-btn',
+                  'data-danger': '1',
+                  title: '删除选中标注 (Delete)',
+                  style: { width: 28, height: 28 },
+                  onClick: (event) => {
+                    event.stopPropagation()
+                    setShapes((cur) => cur.filter((s, i) => i !== selected))
+                    setSelected(-1)
+                  },
+                })},
+                ToolIcon('trash', 16),
+              ),
+            ] : null,
+          ),
+          h('div', {
+            ref: barRef,
+            'data-role': 'toolbar',
+            'data-style': 'wechat',
+            style: {
+              position: 'relative', display: 'flex', alignItems: 'center', gap: 2,
+              height: 44, padding: '4px 8px 4px 4px', boxSizing: 'border-box',
+              borderRadius: 12, background: '#ffffff', color: '#1f2329',
+              boxShadow: '0 6px 24px rgba(0,0,0,.22)', border: '1px solid rgba(0,0,0,.06)',
+            },
+          },
+            h('div', {
+              'data-role': 'bar-drag-handle',
+              title: '按住拖动工具栏 · 双击复位到选区旁',
+              style: {
+                width: 24, height: 36, flex: '0 0 auto', cursor: 'grab', borderRadius: 6,
+                display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#8a9199',
               },
-            }, '删除选中') : null,
+              onDoubleClick: (event) => {
+                event.stopPropagation()
+                barMovedRef.current = false
+                placeBarDefault(true)
+              },
+            }, GRIP_ICON),
+            TOOLS.map((t) => h('button', {
+              key: t.id,
+              ...stopBtn({
+                'data-role': 'tool-' + t.id,
+                className: 'dsh-wx-btn',
+                'data-active': tool === t.id ? '1' : '0',
+                title: (t.id === 'select' ? '选择 / 调整选区' : t.label) + (tool === t.id ? '（当前）' : ''),
+                onClick: (event) => {
+                  event.stopPropagation()
+                  if (tool === 'text' && t.id !== 'text') commitText()
+                  setTool(t.id)
+                  if (t.id !== 'select') setSelected(-1)
+                },
+              })},
+              ToolIcon(t.id),
+            )),
+            vSep,
             h('button', {
-              type: 'button', 'data-role': 'clear', style: toolBtnStyle(false, 46),
-              onPointerDown: (event) => { event.stopPropagation(); event.preventDefault() },
-              onClick: (event) => { event.stopPropagation(); setShapes([]); setSelected(-1) },
-            }, '清空'),
+              ...stopBtn({
+                'data-role': 'undo',
+                className: 'dsh-wx-btn',
+                disabled: shapes.length === 0,
+                title: '撤销上一步标注',
+                onClick: (event) => { event.stopPropagation(); setShapes((cur) => cur.slice(0, -1)); setSelected(-1) },
+              })},
+              ToolIcon('undo'),
+            ),
+            h('button', {
+              ...stopBtn({
+                'data-role': 'clear',
+                className: 'dsh-wx-btn',
+                disabled: shapes.length === 0,
+                title: '清空全部标注',
+                onClick: (event) => { event.stopPropagation(); setShapes([]); setSelected(-1) },
+              })},
+              ToolIcon('clear'),
+            ),
+            vSep,
+            h('button', {
+              ...stopBtn({
+                'data-role': 'cancel',
+                className: 'dsh-wx-btn',
+                'data-danger': '1',
+                title: '取消截图 (Esc)',
+                onClick: (event) => { event.stopPropagation(); onCancel() },
+              })},
+              h('span', { style: { color: '#4b5563', display: 'inline-flex', pointerEvents: 'none' } }, ToolIcon('close')),
+            ),
+            h('button', {
+              ...stopBtn({
+                'data-role': 'done',
+                className: 'dsh-wx-btn',
+                disabled: !box,
+                title: box ? '完成并插入截图 (Enter)' : '请先框选区域',
+                onClick: (event) => { event.stopPropagation(); if (box) onInsert(box, shapes) },
+              })},
+              h('span', { style: { color: '#07c160', display: 'inline-flex', pointerEvents: 'none' } }, ToolIcon('check')),
+            ),
           ),
-          h('div', { style: barStyle },
-            h('span', { style: { opacity: 0.85, marginRight: 4, whiteSpace: 'nowrap', fontSize: 13 } },
-              box ? (Math.round(box.w) + ' × ' + Math.round(box.h)) : '拖动鼠标框选区域'),
-            selected >= 0 ? h('span', { 'data-role': 'selection-hint', style: { opacity: 0.85, fontSize: 12.5, whiteSpace: 'nowrap' } },
-              '已选中标注：拖绿点改大小/箭头指向，改颜色/粗细/字号，拖动移动，文字双击改内容，Delete 删除') : null,
-            h('button', {
-              type: 'button', 'data-role': 'cancel', style: ghostStyle,
-              onPointerDown: (event) => { event.stopPropagation(); event.preventDefault() },
-              onClick: (event) => { event.stopPropagation(); onCancel() },
-            }, '取消'),
-            h('button', {
-              type: 'button', 'data-role': 'done', style: primaryStyle,
-              onPointerDown: (event) => { event.stopPropagation(); event.preventDefault() },
-              onClick: (event) => { event.stopPropagation(); if (box) onInsert(box, shapes) },
-            }, '完成'),
-          ),
-          textAt && createPortal(h('div', {
+        ), document.body),
+                textAt && createPortal(h('div', {
             style: {
               position: 'fixed', zIndex: OVERLAY_Z + 5, left: viewX + textAt.x * scale, top: viewY + textAt.y * scale,
               display: 'flex', gap: 6, alignItems: 'center', padding: '6px 8px', borderRadius: 8,
@@ -940,9 +1184,9 @@ window.__ModuleLoader__.load({
               onClick: (event) => { event.stopPropagation(); commitText() },
             }, '确定'),
           ), document.body),
-        ), document.body),
-      )
+        )
     }
+
 
     /* ------------------------------------------------------------------ */
     /* composer button                                                     */
@@ -972,7 +1216,7 @@ window.__ModuleLoader__.load({
     })
 
     function ModeMenu(props) {
-      const { anchor, onPick, onClose } = props
+      const { anchor, onPick, onClose, onMouseEnter, onMouseLeave } = props
       const menuRef = useRef(null)
       const S = surfaceVars()
 
@@ -1010,6 +1254,8 @@ window.__ModuleLoader__.load({
       return createPortal(h('div', {
         ref: menuRef,
         'data-shot-picker-menu': 'shot-picker',
+        onMouseEnter,
+        onMouseLeave,
         style: {
           position: 'fixed', left: anchor.left, top: anchor.top, zIndex: OVERLAY_Z + 4,
           minWidth: 228, padding: 6, borderRadius: 10, display: 'flex', flexDirection: 'column', gap: 2,
@@ -1024,7 +1270,17 @@ window.__ModuleLoader__.load({
       const [snip, setSnip] = useState(null)
       const [menu, setMenu] = useState(null)
       const toastRef = useRef(null)
-      const caretRef = useRef(null)
+      const iconRef = useRef(null)
+      const openTimerRef = useRef(null)
+      const closeTimerRef = useRef(null)
+
+      const clearTimers = useCallback(() => {
+        clearTimeout(openTimerRef.current)
+        clearTimeout(closeTimerRef.current)
+        openTimerRef.current = null
+        closeTimerRef.current = null
+      }, [])
+      useEffect(() => () => clearTimers(), [clearTimers])
 
       const showToast = useCallback((message) => {
         const S = surfaceVars()
@@ -1040,6 +1296,7 @@ window.__ModuleLoader__.load({
       }, [])
 
       const start = useCallback(async (mode) => {
+        clearTimers()
         setMenu(null)
         setBusy(true)
         try {
@@ -1057,7 +1314,7 @@ window.__ModuleLoader__.load({
         } finally {
           setBusy(false)
         }
-      }, [showToast])
+      }, [clearTimers, showToast])
 
       const insert = useCallback(async (box, shapes) => {
         if (!snip) return
@@ -1098,19 +1355,42 @@ window.__ModuleLoader__.load({
       }, [])
 
       const openMenu = useCallback(() => {
-        const el = caretRef.current
+        const el = iconRef.current
         if (!el) return
         const rect = el.getBoundingClientRect()
         const width = 236
-        const left = Math.max(8, Math.min(rect.left - width + 20, window.innerWidth - width - 8))
-        const top = Math.min(rect.bottom + 6, window.innerHeight - 120)
+        const menuHeight = 120
+        const left = Math.max(8, Math.min(rect.left - width + 28, window.innerWidth - width - 8))
+        const below = rect.bottom + 6
+        const top = below + menuHeight > window.innerHeight
+          ? Math.max(8, rect.top - menuHeight - 6)
+          : below
         setMenu({ left, top })
+      }, [])
+
+      const scheduleOpen = useCallback(() => {
+        clearTimeout(closeTimerRef.current)
+        clearTimeout(openTimerRef.current)
+        openTimerRef.current = setTimeout(() => {
+          openTimerRef.current = null
+          openMenu()
+        }, 120)
+      }, [openMenu])
+
+      const scheduleClose = useCallback(() => {
+        clearTimeout(openTimerRef.current)
+        clearTimeout(closeTimerRef.current)
+        closeTimerRef.current = setTimeout(() => {
+          closeTimerRef.current = null
+          setMenu(null)
+        }, 280)
       }, [])
 
       return h(React.Fragment, null,
         h('button', {
+          ref: iconRef,
           type: 'button',
-          title: '截图',
+          title: '截图（悬停选择模式，点击直接截 DSH 窗口）',
           'aria-label': '截图 DSH 窗口',
           'data-shot-picker': 'shot-picker',
           disabled: busy,
@@ -1120,27 +1400,22 @@ window.__ModuleLoader__.load({
             color: 'inherit', cursor: busy ? 'progress' : 'pointer', padding: 0,
           },
           onPointerDown: (event) => { event.stopPropagation() },
-          onClick: () => start('dsh'),
-        }, h(ScissorsIcon)),
-        h('button', {
-          ref: caretRef,
-          type: 'button',
-          title: '截图模式',
-          'aria-label': '截图模式',
-          'data-shot-picker': 'shot-picker',
-          disabled: busy,
-          style: {
-            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-            width: 16, height: 28, borderRadius: 6, border: 'none', background: 'transparent',
-            color: 'inherit', cursor: 'pointer', padding: 0, marginLeft: -6,
+          onMouseEnter: scheduleOpen,
+          onMouseLeave: scheduleClose,
+          onContextMenu: (event) => {
+            event.preventDefault()
+            event.stopPropagation()
+            clearTimers()
+            if (menu) setMenu(null); else openMenu()
           },
-          onPointerDown: (event) => { event.stopPropagation(); event.preventDefault() },
-          onClick: (event) => { event.stopPropagation(); if (menu) setMenu(null); else openMenu() },
-        }, h(CaretIcon)),
+          onClick: (event) => { event.stopPropagation(); start('dsh') },
+        }, h(ScissorsIcon)),
         menu && h(ModeMenu, {
           anchor: menu,
           onPick: (mode) => start(mode),
-          onClose: () => setMenu(null),
+          onClose: () => { clearTimers(); setMenu(null) },
+          onMouseEnter: () => clearTimeout(closeTimerRef.current),
+          onMouseLeave: scheduleClose,
         }),
         snip && createPortal(h(SnipOverlay, {
           dataUrl: snip.dataUrl,
