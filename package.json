@@ -1,7 +1,7 @@
 {
   "name": "dsh-shot-picker",
   "version": "1.1.0",
-  "description": "DSH 会话输入框里的微信式截图：点剪刀（或旁边倒三角选模式）→ 拖拽框选 → 点「完成」后截图自动进入会话附件；抓图进程强制 DPI 感知，不再放大。",
+  "description": "DSH 微信式截图插件：可拖动白色胶囊浮动工具栏、画完即选中随时回改、DPI 1:1 抓图。WeChat-style screenshot plugin for DSH with a movable floating toolbar, editable annotations and DPI-aware 1:1 capture.",
   "keywords": [
     "dsh",
     "dsh-plugin",
